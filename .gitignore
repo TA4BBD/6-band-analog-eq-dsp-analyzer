@@ -1,0 +1,16 @@
+# MATLAB gecici ve buyuk kayit dosyalari
+*.asv
+*.m~
+*.mat
+*.fig
+
+# Arduino / Derleme ciktilari
+*.elf
+*.bin
+*.hex
+build/
+
+# Isletim sistemi copleri
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,1368 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>6-Band Active Analog Audio Equalizer & ESP32-S3 Schematic (son_sema.html)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* Varsayılan: Koyu KiCad Mühendislik Blueprint Teması */
+    :root {
+      --bg-canvas: #0b1120;
+      --grid-minor: rgba(148, 163, 184, 0.06);
+      --grid-major: rgba(148, 163, 184, 0.14);
+      --sheet-border: #334155;
+      --block-bg: rgba(15, 23, 42, 0.78);
+      --block-stroke: #475569;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --comp-stroke: #e2e8f0;
+      --comp-fill: #1e293b;
+      --opamp-fill: #271f17;
+      --opamp-stroke: #f87171;
+      --pin-text: #fca5a5;
+      --val-text: #38bdf8;
+      --ref-text: #f1f5f9;
+      --wire-default: #4ade80;
+      --wire-vcc: #f87171;
+      --wire-gnd: #94a3b8;
+      --wire-vref: #c084fc;
+      --wire-preamp: #38bdf8;
+      --wire-sum: #fbbf24;
+      --wire-gpio: #34d399;
+      --m-node: #fb923c;
+    }
+
+    /* Açık Baskı / README Teması */
+    body.light-cad {
+      --bg-canvas: #faf9f5;
+      --grid-minor: rgba(15, 23, 42, 0.045);
+      --grid-major: rgba(15, 23, 42, 0.095);
+      --sheet-border: #334155;
+      --block-bg: rgba(255, 255, 255, 0.82);
+      --block-stroke: #94a3b8;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --comp-stroke: #1e293b;
+      --comp-fill: #ffffff;
+      --opamp-fill: #fffbeb;
+      --opamp-stroke: #991b1b;
+      --pin-text: #b91c1c;
+      --val-text: #0369a1;
+      --ref-text: #0f172a;
+      --wire-default: #15803d;
+      --wire-vcc: #dc2626;
+      --wire-gnd: #334155;
+      --wire-vref: #7c3aed;
+      --wire-preamp: #0284c7;
+      --wire-sum: #d97706;
+      --wire-gpio: #059669;
+      --m-node: #ea580c;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', sans-serif;
+      margin: 0;
+      overflow: hidden;
+      background: var(--bg-canvas);
+      color: var(--text-main);
+      user-select: none;
+    }
+    .font-mono-cad { font-family: 'JetBrains Mono', monospace; }
+
+    #viewport {
+      width: 100vw;
+      height: calc(100vh - 166px);
+      overflow: hidden;
+      position: relative;
+      cursor: grab;
+      background-color: var(--bg-canvas);
+      background-image:
+        linear-gradient(to right, var(--grid-minor) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-minor) 1px, transparent 1px),
+        linear-gradient(to right, var(--grid-major) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-major) 1px, transparent 1px);
+      background-size: 20px 20px, 20px 20px, 100px 100px, 100px 100px;
+    }
+    #viewport:active { cursor: grabbing; }
+
+    svg#schematic {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .comp-item {
+      cursor: pointer;
+      transition: opacity 0.2s ease, filter 0.2s ease;
+    }
+    .comp-item:hover {
+      filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.65));
+    }
+    .comp-item.selected {
+      filter: drop-shadow(0 0 9px rgba(251, 146, 60, 0.95));
+    }
+
+    /* Hat Vurgulama */
+    svg.net-filter-active .net-el {
+      opacity: 0.13;
+      transition: opacity 0.2s ease;
+    }
+    svg.net-filter-active .comp-item {
+      opacity: 0.30;
+      transition: opacity 0.2s ease;
+    }
+    svg.net-filter-active .net-el.net-highlight {
+      opacity: 1 !important;
+      filter: drop-shadow(0 0 5px currentColor);
+    }
+    svg.net-filter-active .net-el.net-highlight path,
+    svg.net-filter-active .net-el.net-highlight line,
+    svg.net-filter-active .net-el.net-highlight polyline {
+      stroke-width: 3.6px !important;
+    }
+
+    .btn-pill {
+      transition: all 0.15s ease;
+    }
+    .btn-pill.active {
+      box-shadow: 0 0 0 2px #38bdf8;
+      font-weight: 700;
+    }
+
+    @media print {
+      #topbar, #inspector { display: none !important; }
+      #viewport { height: 100vh !important; width: 100vw !important; background: #fff !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ÜST ARAÇ ÇUBUĞU -->
+  <header id="topbar" class="w-full bg-slate-950 text-slate-100 border-b border-slate-800 px-3 py-2 flex flex-col gap-1.5 shadow-lg z-20 relative">
+    <!-- Satır 1: Başlık, Odaklama ve Dışa Aktarma -->
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-sky-600/90 font-mono-cad font-bold text-xs shadow">EQ6</span>
+        <div>
+          <h1 class="text-xs sm:text-sm font-bold tracking-tight leading-tight text-white">6-Band Active Analog Audio Equalizer & ESP32-S3 Schematic</h1>
+          <p class="text-[10px] text-slate-400 leading-tight">KiCad Vektörel CAD Şeması • Parçalara veya M2–M5 düğümlerine tıklayarak multimetre doğrulamasını gör</p>
+        </div>
+      </div>
+
+      <!-- Görünüm Odak Butonları -->
+      <div class="flex flex-wrap items-center gap-1">
+        <button onclick="focusView('all')" class="focus-btn btn-pill active px-2.5 py-1 rounded-md text-xs bg-slate-800 hover:bg-slate-700 text-slate-100" data-focus="all">Tam Şema (Full)</button>
+        <button onclick="focusView('u1')" class="focus-btn btn-pill px-2.5 py-1 rounded-md text-xs bg-slate-800 hover:bg-slate-700 text-slate-100" data-focus="u1">Güç & Ön Yükselteç (U1)</button>
+        <button onclick="focusView('u2')" class="focus-btn btn-pill px-2.5 py-1 rounded-md text-xs bg-slate-800 hover:bg-slate-700 text-slate-100" data-focus="u2">U2 (Bant 1–4)</button>
+        <button onclick="focusView('u3')" class="focus-btn btn-pill px-2.5 py-1 rounded-md text-xs bg-slate-800 hover:bg-slate-700 text-slate-100" data-focus="u3">U3 (Bant 5–6 & Toplayıcı)</button>
+        <button onclick="focusView('esp')" class="focus-btn btn-pill px-2.5 py-1 rounded-md text-xs bg-slate-800 hover:bg-slate-700 text-slate-100" data-focus="esp">ESP32-S3 & Koruma</button>
+        <button onclick="focusView('pinout')" class="focus-btn btn-pill px-2.5 py-1 rounded-md text-xs bg-slate-800 hover:bg-slate-700 text-slate-100" data-focus="pinout">LM324 Pinout Rehberi</button>
+      </div>
+
+      <!-- Zoom, Tema, PNG & SVG Export -->
+      <div class="flex flex-wrap items-center gap-1">
+        <button onclick="zoomBy(1.2)" title="Yakınlaştır" class="px-2 py-1 rounded-md text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700">+</button>
+        <button onclick="zoomBy(1/1.2)" title="Uzaklaştır" class="px-2 py-1 rounded-md text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700">−</button>
+        <button onclick="focusView('all')" title="Sıfırla" class="px-2 py-1 rounded-md text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700">Sıfırla</button>
+        <button onclick="toggleTheme()" id="btnTheme" class="px-2.5 py-1 rounded-md text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700">Açık Tema (README)</button>
+        <button onclick="exportPNG()" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow">Export PNG (README)</button>
+        <button onclick="exportSVG()" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white shadow">Export SVG</button>
+      </div>
+    </div>
+
+    <!-- Satır 2: Hat (Net) Vurgulama Filtreleri -->
+    <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-800/80">
+      <span class="text-[11px] font-semibold text-slate-400 mr-1">Hat (Net) Vurgula:</span>
+      <button onclick="highlightNet('all')" class="net-btn btn-pill active px-2.5 py-0.5 rounded text-[11px] bg-slate-700 text-white" data-net="all">Hepsi</button>
+      <button onclick="highlightNet('vref')" class="net-btn btn-pill px-2.5 py-0.5 rounded text-[11px] bg-violet-950/90 border border-violet-500/60 text-violet-200 hover:bg-violet-900" data-net="vref">Vref (1.57V)</button>
+      <button onclick="highlightNet('preamp')" class="net-btn btn-pill px-2.5 py-0.5 rounded text-[11px] bg-sky-950/90 border border-sky-500/60 text-sky-200 hover:bg-sky-900" data-net="preamp">PRE_AMP_OUT</button>
+      <button onclick="highlightNet('sum')" class="net-btn btn-pill px-2.5 py-0.5 rounded text-[11px] bg-amber-950/90 border border-amber-500/60 text-amber-200 hover:bg-amber-900" data-net="sum">SUM_NODE</button>
+      <button onclick="highlightNet('pwr')" class="net-btn btn-pill px-2.5 py-0.5 rounded text-[11px] bg-red-950/90 border border-red-500/60 text-red-200 hover:bg-red-900" data-net="pwr">+5V / GND</button>
+      <span id="statusToast" class="ml-3 text-[11px] font-mono-cad text-emerald-400"></span>
+      <span id="zoomBadge" class="ml-auto text-[11px] font-mono-cad text-slate-400">Zoom: 100%</span>
+    </div>
+  </header>
+
+  <!-- ANA SVG ÇİZİM ALANI -->
+  <main id="viewport">
+    <svg id="schematic" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2420 1560">
+      <g id="world"></g>
+    </svg>
+  </main>
+
+  <!-- ALT ETKİLEŞİMLİ BİLGİ & MULTİMETRE DOĞRULAMA ÇUBUĞU -->
+  <footer id="inspector" class="w-full h-[74px] bg-slate-950 text-slate-100 border-t border-slate-800 px-4 py-2 flex items-center justify-between gap-4 z-20 relative">
+    <div class="flex items-center gap-3 min-w-0">
+      <div id="inspBadge" class="shrink-0 px-2.5 py-1.5 rounded-md bg-sky-600/20 border border-sky-500/50 text-sky-300 font-mono-cad text-xs font-bold">
+        BİLGİ
+      </div>
+      <div class="min-w-0">
+        <div id="inspTitle" class="text-xs sm:text-sm font-bold text-white truncate">
+          Şemadaki herhangi bir bloğa, op-amp'a, potansiyometreye veya M2–M5 düğümüne tıkla
+        </div>
+        <div id="inspDetail" class="text-[11px] text-slate-300 truncate">
+          Pin bağlantıları, teorik frekans/Q değerleri ve 3 haneli kondansatör kodları (104/473/223/103) burada görünür.
+        </div>
+      </div>
+    </div>
+    <div id="inspMeter" class="hidden lg:flex shrink-0 items-center gap-2 px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 font-mono-cad text-[11px] text-emerald-300">
+      Multimetre: Boşta tüm op-amp çıkışları ~1.57 V DC
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * 6-Band Active Analog Audio Equalizer & ESP32-S3 — KiCad-Style Vector SVG Engine
+     * Temiz ortogonal hat yönlendirme, çakışmasız etiketleme ve yüksek çözünürlüklü PNG/SVG export.
+     */
+    const NS = "http://www.w3.org/2000/svg";
+    const world = document.getElementById("world");
+    const svgEl = document.getElementById("schematic");
+    const viewport = document.getElementById("viewport");
+
+    const FULL_VB = { x: 0, y: 0, w: 2420, h: 1560 };
+    let vb = { ...FULL_VB };
+
+    const NET_COLORS = {
+      vcc: "var(--wire-vcc)",
+      gnd: "var(--wire-gnd)",
+      vref: "var(--wire-vref)",
+      preamp: "var(--wire-preamp)",
+      sum: "var(--wire-sum)",
+      gpio: "var(--wire-gpio)",
+      sig: "var(--wire-default)"
+    };
+
+    function el(tag, attrs = {}, parent = world) {
+      const node = document.createElementNS(NS, tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        if (v !== undefined && v !== null && v !== "") node.setAttribute(k, v);
+      }
+      if (parent) parent.appendChild(node);
+      return node;
+    }
+
+    function txt(x, y, text, opts = {}, parent = world) {
+      const t = el("text", {
+        x, y,
+        "font-family": opts.mono ? "'JetBrains Mono', monospace" : "'Inter', sans-serif",
+        "font-size": opts.size || 12,
+        "font-weight": opts.weight || "600",
+        fill: opts.fill || "var(--text-main)",
+        "text-anchor": opts.anchor || "start",
+        "dominant-baseline": opts.base || "middle"
+      }, parent);
+      t.textContent = text;
+      return t;
+    }
+
+    function compGroup(info) {
+      const g = el("g", { class: "comp-item" });
+      g.addEventListener("click", (e) => {
+        e.stopPropagation();
+        document.querySelectorAll(".comp-item.selected").forEach(n => n.classList.remove("selected"));
+        g.classList.add("selected");
+        showInspector(info);
+      });
+      return g;
+    }
+
+    function showInspector(info) {
+      document.getElementById("inspBadge").textContent = info.code || "ELEMAN";
+      document.getElementById("inspTitle").textContent = info.title;
+      document.getElementById("inspDetail").textContent = info.detail;
+      document.getElementById("inspMeter").textContent = "Multimetre: " + (info.meter || "—");
+    }
+
+    function wire(pts, net = "sig", opts = {}) {
+      const g = el("g", { class: "net-el", "data-net": net });
+      const d = pts.map((p, i) => (i === 0 ? `M ${p[0]} ${p[1]}` : `L ${p[0]} ${p[1]}`)).join(" ");
+      el("path", {
+        d,
+        fill: "none",
+        stroke: NET_COLORS[net] || NET_COLORS.sig,
+        "stroke-width": opts.width || 2.2,
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+        "stroke-dasharray": opts.dash || ""
+      }, g);
+      return g;
+    }
+
+    function dot(x, y, net = "sig", r = 3.8) {
+      const g = el("g", { class: "net-el", "data-net": net });
+      el("circle", { cx: x, cy: y, r, fill: NET_COLORS[net] || NET_COLORS.sig }, g);
+      return g;
+    }
+
+    function mNode(x, y, label, info) {
+      const g = compGroup(info);
+      el("circle", { cx: x, cy: y, r: 8.5, fill: "rgba(251, 146, 60, 0.22)", stroke: "var(--m-node)", "stroke-width": 1.8 }, g);
+      el("circle", { cx: x, cy: y, r: 4, fill: "var(--m-node)" }, g);
+      txt(x - 11, y - 15, label, { size: 12, weight: "700", fill: "var(--m-node)", mono: true, anchor: "end" }, g);
+      return g;
+    }
+
+    function netTag(x, y, text, net = "sig", dir = "right") {
+      const g = el("g", { class: "net-el", "data-net": net });
+      const col = NET_COLORS[net] || NET_COLORS.sig;
+      const w = Math.max(58, text.length * 7.2 + 16);
+      const h = 21;
+      const rx = dir === "right" ? x : x - w;
+      el("rect", {
+        x: rx, y: y - h / 2, width: w, height: h, rx: 4,
+        fill: "var(--comp-fill)", stroke: col, "stroke-width": 1.6
+      }, g);
+      txt(rx + w / 2, y + 0.5, text, { size: 10.5, weight: "700", fill: col, mono: true, anchor: "middle" }, g);
+      return g;
+    }
+
+    function gndSym(x, y) {
+      const g = el("g", { class: "net-el", "data-net": "gnd" });
+      el("line", { x1: x, y1: y, x2: x, y2: y + 10, stroke: "var(--wire-gnd)", "stroke-width": 2 }, g);
+      el("line", { x1: x - 11, y1: y + 10, x2: x + 11, y2: y + 10, stroke: "var(--wire-gnd)", "stroke-width": 2.2 }, g);
+      el("line", { x1: x - 7, y1: y + 15, x2: x + 7, y2: y + 15, stroke: "var(--wire-gnd)", "stroke-width": 1.9 }, g);
+      el("line", { x1: x - 3, y1: y + 20, x2: x + 3, y2: y + 20, stroke: "var(--wire-gnd)", "stroke-width": 1.6 }, g);
+      return g;
+    }
+
+    function pwrSym(x, y, label = "+5V", net = "vcc") {
+      const g = el("g", { class: "net-el", "data-net": net });
+      const col = NET_COLORS[net];
+      el("line", { x1: x, y1: y, x2: x, y2: y - 12, stroke: col, "stroke-width": 2 }, g);
+      el("polygon", { points: `${x-6},${y-12} ${x+6},${y-12} ${x},${y-20}`, fill: col }, g);
+      txt(x, y - 28, label, { size: 10.5, weight: "700", fill: col, mono: true, anchor: "middle" }, g);
+      return g;
+    }
+
+    function vrefSym(x, y, label = "Vref", down = false) {
+      const g = el("g", { class: "net-el", "data-net": "vref" });
+      const dy = down ? 12 : -12;
+      el("line", { x1: x, y1: y, x2: x, y2: y + dy, stroke: "var(--wire-vref)", "stroke-width": 2 }, g);
+      el("circle", { cx: x, cy: y + dy, r: 3.6, fill: "var(--comp-fill)", stroke: "var(--wire-vref)", "stroke-width": 2 }, g);
+      txt(x, y + (down ? 24 : -24), label, { size: 10.5, weight: "700", fill: "var(--wire-vref)", mono: true, anchor: "middle" }, g);
+      return g;
+    }
+
+    function resistorH(x, y, ref, val, info) {
+      const g = compGroup(info);
+      el("line", { x1: x, y1: y, x2: x + 10, y2: y, stroke: "var(--comp-stroke)", "stroke-width": 2 }, g);
+      el("polyline", {
+        points: `${x+10},${y} ${x+14},${y-7} ${x+20},${y+7} ${x+26},${y-7} ${x+32},${y+7} ${x+38},${y-7} ${x+44},${y+7} ${x+46},${y}`,
+        fill: "none", stroke: "var(--comp-stroke)", "stroke-width": 2, "stroke-linejoin": "round"
+      }, g);
+      el("line", { x1: x + 46, y1: y, x2: x + 56, y2: y, stroke: "var(--comp-stroke)", "stroke-width": 2 }, g);
+      txt(x + 28, y - 14, ref, { size: 11, weight: "700", fill: "var(--ref-text)", mono: true, anchor: "middle" }, g);
+      txt(x + 28, y + 15, val, { size: 10.5, weight: "600", fill: "var(--val-text)", mono: true, anchor: "middle" }, g);
+      return g;
+    }
+
+    function resistorV(x, y, ref, val, info, labelSide = "right") {
+      const g = compGroup(info);
+      el("line", { x1: x, y1: y, x2: x, y2: y + 10, stroke: "var(--comp-stroke)", "stroke-width": 2 }, g);
+      el("polyline", {
+        points: `${x},${y+10} ${x-7},${y+14} ${x+7},${y+20} ${x-7},${y+26} ${x+7},${y+32} ${x-7},${y+38} ${x+7},${y+44} ${x},${y+46}`,
+        fill: "none", stroke: "var(--comp-stroke)", "stroke-width": 2, "stroke-linejoin": "round"
+      }, g);
+      el("line", { x1: x, y1: y + 46, x2: x, y2: y + 56, stroke: "var(--comp-stroke)", "stroke-width": 2 }, g);
+      const lx = labelSide === "right" ? x + 12 : x - 12;
+      const anc = labelSide === "right" ? "start" : "end";
+      txt(lx, y + 21, ref, { size: 11, weight: "700", fill: "var(--ref-text)", mono: true, anchor: anc }, g);
+      txt(lx, y + 35, val, { size: 10.5, weight: "600", fill: "var(--val-text)", mono: true, anchor: anc }, g);
+      return g;
+    }
+
+    function capH(x, y, ref, val, info, polar = false, plusSide = "right") {
+      const g = compGroup(info);
+      el("line", { x1: x, y1: y, x2: x + 18, y2: y, stroke: "var(--comp-stroke)", "stroke-width": 2 }, g);
+      el("line", { x1: x + 18, y1: y - 11, x2: x + 18, y2: y + 11, stroke: "var(--comp-stroke)", "stroke-width": 2.4 }, g);
+      el("line", { x1: x + 26, y1: y - 11, x2: x + 26, y2: y + 11, stroke: "var(--comp-stroke)", "stroke-width": 2.4 }, g);
+      el("line", { x1: x + 26, y1: y, x2: x + 44, y2: y, stroke: "var(--comp-stroke)", "stroke-width": 2 }, g);
+      if (polar) {
+        const px = plusSide === "right" ? x + 33 : x + 11;
+        const mx = plusSide === "right" ? x + 11 : x + 33;
+        txt(px, y - 9, "+", { size: 12, weight: "700", fill: "#ef4444", anchor: "middle" }, g);
+        txt(mx, y - 9, "−", { size: 12, weight: "700", fill: "var(--text-muted)", anchor: "middle" }, g);
+      }
+      txt(x + 22, y - 18, ref, { size: 11, weight: "700", fill: "var(--ref-text)", mono: true, anchor: "middle" }, g);
+      txt(x + 22, y + 19, val, { size: 10, weight: "600", fill: "var(--val-text)", mono: true, anchor: "middle" }, g);
+      return g;
+    }
+
+    function capV(x, y, ref, val, info, polar = false, labelSide = "right") {
+      const g = compGroup(info);
+      el("line", { x1: x, y1: y, x2: x, y2: y + 18, stroke: "var(--comp-stroke)", "stroke-width": 2 }, g);
+      el("line", { x1: x - 11, y1: y + 18, x2: x + 11, y2: y + 18, stroke: "var(--comp-stroke)", "stroke-width": 2.4 }, g);
+      el("line", { x1: x - 11, y1: y + 26, x2: x + 11, y2: y + 26, stroke: "var(--comp-stroke)", "stroke-width": 2.4 }, g);
+      el("line", { x1: x, y1: y + 26, x2: x, y2: y + 44, stroke: "var(--comp-stroke)", "stroke-width": 2 }, g);
+      if (polar) {
+        txt(x - 12, y + 10, "+", { size: 12, weight: "700", fill: "#ef4444", anchor: "middle" }, g);
+      }
+      const lx = labelSide === "right" ? x + 14 : x - 14;
+      const anc = labelSide === "right" ? "start" : "end";
+      txt(lx, y + 15, ref, { size: 11, weight: "700", fill: "var(--ref-text)", mono: true, anchor: anc }, g);
+      txt(lx, y + 29, val, { size: 10, weight: "600", fill: "var(--val-text)", mono: true, anchor: anc }, g);
+      return g;
+    }
+
+    function opamp(x, y, name, sub, pTop, sTop, pBot, sBot, pOut, info) {
+      const g = compGroup(info);
+      el("polygon", {
+        points: `${x},${y-34} ${x},${y+34} ${x+74},${y}`,
+        fill: "var(--opamp-fill)", stroke: "var(--opamp-stroke)", "stroke-width": 2.2, "stroke-linejoin": "round"
+      }, g);
+      el("line", { x1: x - 14, y1: y - 16, x2: x, y2: y - 16, stroke: "var(--comp-stroke)", "stroke-width": 2 }, g);
+      el("line", { x1: x - 14, y1: y + 16, x2: x, y2: y + 16, stroke: "var(--comp-stroke)", "stroke-width": 2 }, g);
+      el("line", { x1: x + 74, y1: y, x2: x + 88, y2: y, stroke: "var(--comp-stroke)", "stroke-width": 2 }, g);
+
+      txt(x + 10, y - 16, sTop, { size: 14, weight: "700", fill: "var(--opamp-stroke)", anchor: "middle" }, g);
+      txt(x + 10, y + 16, sBot, { size: 14, weight: "700", fill: "var(--opamp-stroke)", anchor: "middle" }, g);
+
+      txt(x - 6, y - 24, pTop, { size: 10.5, weight: "700", fill: "var(--pin-text)", mono: true, anchor: "end" }, g);
+      txt(x - 6, y + 26, pBot, { size: 10.5, weight: "700", fill: "var(--pin-text)", mono: true, anchor: "end" }, g);
+      txt(x + 80, y - 10, pOut, { size: 10.5, weight: "700", fill: "var(--pin-text)", mono: true, anchor: "start" }, g);
+
+      txt(x + 30, y - 5, name, { size: 11.5, weight: "700", fill: "var(--ref-text)", mono: true, anchor: "middle" }, g);
+      if (sub) txt(x + 30, y + 10, sub, { size: 9, weight: "600", fill: "var(--text-muted)", anchor: "middle" }, g);
+      return g;
+    }
+
+    function diodeV(x, y, ref, val, dir, info) {
+      const g = compGroup(info);
+      el("line", { x1: x, y1: y, x2: x, y2: y + 12, stroke: "var(--comp-stroke)", "stroke-width": 2 }, g);
+      el("line", { x1: x, y1: y + 26, x2: x, y2: y + 38, stroke: "var(--comp-stroke)", "stroke-width": 2 }, g);
+      if (dir === "up") {
+        el("polygon", { points: `${x-8},${y+26} ${x+8},${y+26} ${x},${y+12}`, fill: "var(--comp-fill)", stroke: "var(--comp-stroke)", "stroke-width": 2 }, g);
+        el("line", { x1: x - 9, y1: y + 12, x2: x + 9, y2: y + 12, stroke: "#ef4444", "stroke-width": 2.8 }, g);
+      } else {
+        el("polygon", { points: `${x-8},${y+12} ${x+8},${y+12} ${x},${y+26}`, fill: "var(--comp-fill)", stroke: "var(--comp-stroke)", "stroke-width": 2 }, g);
+        el("line", { x1: x - 9, y1: y + 26, x2: x + 9, y2: y + 26, stroke: "#ef4444", "stroke-width": 2.8 }, g);
+      }
+      txt(x + 13, y + 14, ref, { size: 10.5, weight: "700", fill: "var(--ref-text)", mono: true }, g);
+      txt(x + 13, y + 26, val, { size: 9.5, weight: "600", fill: "var(--val-text)", mono: true }, g);
+      return g;
+    }
+
+    function blockFrame(x, y, w, h, title, badge) {
+      const g = el("g");
+      el("rect", {
+        x, y, width: w, height: h, rx: 10,
+        fill: "var(--block-bg)", stroke: "var(--block-stroke)", "stroke-width": 1.6, "stroke-dasharray": "6 4"
+      }, g);
+      el("rect", {
+        x: x + 12, y: y - 12, width: title.length * 7.5 + 26, height: 24, rx: 5,
+        fill: "#020617", stroke: "#334155", "stroke-width": 1
+      }, g);
+      txt(x + 25, y, title, { size: 11.5, weight: "700", fill: "#f8fafc", mono: true }, g);
+      if (badge) {
+        txt(x + w - 14, y + 18, badge, { size: 10.5, weight: "600", fill: "var(--text-muted)", anchor: "end" }, g);
+      }
+      return g;
+    }
+
+    // =========================================================================
+    // ŞEMA ÇİZİMİ (2420 x 1560)
+    // =========================================================================
+    el("rect", { x: 16, y: 16, width: 2388, height: 1528, rx: 8, fill: "none", stroke: "var(--sheet-border)", "stroke-width": 2.5 });
+
+    // Başlık Bloğu (Sağ Alt Köşe — Mühendislik Anteti)
+    const tb = el("g");
+    el("rect", { x: 1860, y: 1456, width: 526, height: 72, rx: 6, fill: "var(--comp-fill)", stroke: "var(--sheet-border)", "stroke-width": 1.6 }, tb);
+    txt(1876, 1476, "6-BAND ACTIVE ANALOG AUDIO EQUALIZER & ESP32-S3 ANALYZER", { size: 11.5, weight: "700", fill: "var(--ref-text)", mono: true }, tb);
+    txt(1876, 1496, "ICs: 3× LM324N | Supply: +5V Single Rail (Vref = 1.57V) | Q ≈ 1.05", { size: 10, fill: "var(--val-text)", mono: true }, tb);
+    txt(1876, 1514, "ADC: ESP32-S3 Dual-Core 10 kHz/ch (GPIO 1 Raw, GPIO 2 EQ) | Rev 2.0", { size: 9.5, fill: "var(--text-muted)", mono: true }, tb);
+
+    // -------------------------------------------------------------------------
+    // BLOK A — GÜÇ FİLTRESİ & SANAL TOPRAK (Vref = 1.57 V) [U1A]
+    // -------------------------------------------------------------------------
+    blockFrame(36, 48, 720, 412, "BLOK A — GÜÇ FİLTRESİ & SANAL TOPRAK (Vref = 1.57V) [U1A]");
+
+    pwrSym(86, 118, "Harici +5V", "vcc");
+    wire([[86, 118], [116, 118]], "vcc");
+    resistorH(116, 118, "R_PWR", "22 Ω", {
+      code: "R_PWR", title: "R_PWR (22 Ω) Güç RC Gürültü Filtresi",
+      detail: "Harici +5V girişi ile +5V (VCC_FILT) hattı arasına seri bağlanır; C1 (10 µF) ve C2 (100 nF) ile besleme gürültüsünü bastırır.",
+      meter: "Harici +5V ↔ VCC_FILT arası ~22 Ω (enerjisiz)"
+    });
+    wire([[172, 118], [335, 118]], "vcc");
+    dot(216, 118, "vcc");
+    dot(280, 118, "vcc");
+    netTag(335, 118, "+5V (VCC_FILT)", "vcc", "right");
+
+    wire([[216, 118], [216, 142]], "vcc");
+    capV(216, 142, "C1", "10 µF", {
+      code: "C1", title: "C1 (10 µF Elektrolitik) Güç Filtresi",
+      detail: "Artı (+) bacağı +5V (VCC_FILT) hattında, eksi (−) şeritli bacağı GND hattında.",
+      meter: "Üzerinde ~4.95 – 5.0 V DC okunur"
+    }, true, "left");
+    wire([[216, 186], [216, 208]], "gnd");
+    gndSym(216, 208);
+
+    wire([[280, 118], [280, 142]], "vcc");
+    capV(280, 142, "C2", "100 nF (104)", {
+      code: "C2 (104)", title: "C2 (100 nF / 104) Dekuplaj Kondansatörü",
+      detail: "+5V (VCC_FILT) ile GND arasına paralel bağlanır.",
+      meter: "Buzzer kademesinde ötmemeli"
+    }, false, "right");
+    wire([[280, 186], [280, 208]], "gnd");
+    gndSym(280, 208);
+
+    // Gerilim Bölücü -> U1A Tampon
+    pwrSym(96, 272, "VCC_FILT", "vcc");
+    resistorV(96, 272, "R1", "10 kΩ", {
+      code: "R1", title: "R1 (10 kΩ) Vref Üst Bölücü",
+      detail: "+5V (VCC_FILT) ile U1A Pin 3 (+) arasında. Vref = 5V × 4.7k / (10k + 4.7k) ≈ 1.57 V.",
+      meter: "Orta düğümde ~1.57 V DC"
+    }, "right");
+    wire([[96, 328], [96, 346]], "vref");
+    dot(96, 346, "vref");
+    resistorV(96, 346, "R2", "4.7 kΩ", {
+      code: "R2", title: "R2 (4.7 kΩ) Vref Alt Bölücü",
+      detail: "Vref orta düğümü ile GND arasında.",
+      meter: "R2 uçları arasında ~1.57 V DC"
+    }, "right");
+    gndSym(96, 402);
+
+    // C3 (10µF) + C3b (100nF) Bypass
+    wire([[96, 346], [312, 346]], "vref");
+    dot(176, 346, "vref");
+    dot(246, 346, "vref");
+    capV(176, 346, "C3", "10 µF", {
+      code: "C3", title: "C3 (10 µF) Vref Bypass Kondansatörü",
+      detail: "Vref bölücü düğümünü AC sinyaller için sıfır empedansa indirir.",
+      meter: "Sabit ~1.57 V DC"
+    }, true, "right");
+    gndSym(176, 390);
+
+    capV(246, 346, "C3b", "100 nF (104)", {
+      code: "C3b (104)", title: "C3b (100 nF / 104) Vref Yüksek Frekans Bypass",
+      detail: "C3'e paralel bağlanarak yüksek frekanslı gürültüyü bastırır.",
+      meter: "Kısa devre olmamalı"
+    }, false, "right");
+    gndSym(246, 390);
+
+    // U1A Voltage Follower
+    opamp(326, 330, "U1A", "Vref Tampon", "2", "−", "3", "+", "1", {
+      code: "U1A (LM324 #1)", title: "U1A — Sanal Toprak (Vref) Gerilim İzleyici",
+      detail: "Pin 3 (+) = 1.57V bölücü, Pin 2 (−) ↔ Pin 1 (Out) doğrudan kısa devre. Tüm devrenin Vref (1.57V) ana barasını sürer.",
+      meter: "Pin 1, Pin 2, Pin 3 = ~1.57 V DC"
+    });
+    wire([[312, 314], [296, 314], [296, 276], [426, 276], [426, 330], [414, 330]], "vref");
+    dot(426, 330, "vref");
+    wire([[426, 330], [456, 330]], "vref");
+    netTag(456, 330, "Vref (1.57V)", "vref", "right");
+
+    // U1 Besleme & Kullanılmayan Op-Amp Sonlandırma Not Kutusu
+    const u1Box = compGroup({
+      code: "BESLEME & BOŞ OP-AMP",
+      title: "IC Besleme Dekuplajı (C4–C6) & Boş Op-Amp Sonlandırma (U1C, U1D, U3D)",
+      detail: "Her LM324'ün Pin 4 (+5V) ile Pin 11 (GND) arasına 100 nF (104) dekuplaj kondansatörü (C4, C5, C6) bağlanır. Kullanılmayan U1C, U1D ve U3D osilasyonu önlemek için Vref tamponu olarak sonlandırılır.",
+      meter: "Tüm IC'lerde Pin 4–11 = 5.0V | Boş çıkışlar = ~1.57V DC"
+    });
+    el("rect", { x: 505, y: 80, width: 235, height: 112, rx: 6, fill: "var(--comp-fill)", stroke: "var(--block-stroke)", "stroke-width": 1.4 }, u1Box);
+    txt(622, 98, "IC BESLEME & DEKUPLAJ", { size: 10.5, weight: "700", fill: "var(--ref-text)", mono: true, anchor: "middle" }, u1Box);
+    txt(518, 120, "• U1, U2, U3 Pin 4  → +5V", { size: 10, fill: "var(--wire-vcc)", mono: true }, u1Box);
+    txt(518, 138, "• U1, U2, U3 Pin 11 → GND", { size: 10, fill: "var(--wire-gnd)", mono: true }, u1Box);
+    txt(518, 156, "• C4, C5, C6: 100 nF (104)", { size: 10, fill: "var(--val-text)", mono: true }, u1Box);
+    txt(518, 174, "  (Her IC Pin 4 ↔ Pin 11)", { size: 9.5, fill: "var(--text-muted)", mono: true }, u1Box);
+
+    el("rect", { x: 505, y: 204, width: 235, height: 96, rx: 6, fill: "var(--opamp-fill)", stroke: "var(--opamp-stroke)", "stroke-width": 1.3 }, u1Box);
+    txt(622, 222, "BOŞ OP-AMP SONLANDIRMA", { size: 10, weight: "700", fill: "var(--pin-text)", mono: true, anchor: "middle" }, u1Box);
+    txt(518, 242, "• U1C: P10→Vref, P9↔P8", { size: 10, fill: "var(--ref-text)", mono: true }, u1Box);
+    txt(518, 260, "• U1D: P12→Vref, P13↔P14", { size: 10, fill: "var(--ref-text)", mono: true }, u1Box);
+    txt(518, 278, "• U3D: P12→Vref, P13↔P14", { size: 10, fill: "var(--ref-text)", mono: true }, u1Box);
+
+    // -------------------------------------------------------------------------
+    // BLOK B — GİRİŞ KATI (MIC, 3.5mm AUX, SPDT) & U1B ÖN YÜKSELTEÇ (10×)
+    // -------------------------------------------------------------------------
+    blockFrame(780, 48, 860, 412, "BLOK B — GİRİŞ KATI (MİKROFON, 3.5mm AUX, SPDT) & ÖN YÜKSELTEÇ (U1B 10×)");
+
+    // Elektret Mikrofon
+    const micG = compGroup({
+      code: "MİKROFON", title: "Elektret Mikrofon & Bias Devresi",
+      detail: "(+) bacağı R_BIAS (2.2k–4.7k) ile +5V'a ve C_MIC (1 µF) üzerinden SPDT 'MIC' ucuna bağlanır. (−) gövde GND'ye gider.",
+      meter: "MIC (+) bacağında ~1.5 – 3.0 V DC"
+    });
+    el("circle", { cx: 834, cy: 158, r: 16, fill: "var(--comp-fill)", stroke: "var(--comp-stroke)", "stroke-width": 2 }, micG);
+    el("line", { x1: 818, y1: 142, x2: 818, y2: 174, stroke: "var(--comp-stroke)", "stroke-width": 3 }, micG);
+    txt(834, 158, "MIC", { size: 9, weight: "700", anchor: "middle", mono: true }, micG);
+    txt(834, 130, "+", { size: 12, weight: "700", fill: "#ef4444", anchor: "middle" }, micG);
+    gndSym(834, 174);
+
+    pwrSym(876, 94, "VCC_FILT", "vcc");
+    resistorV(876, 94, "R_BIAS", "2.2k–4.7k", {
+      code: "R_BIAS", title: "Mikrofon Bias Direnci (2.2 kΩ – 4.7 kΩ)",
+      detail: "Elektret mikrofonun iç JFET yükselticisini +5V (VCC_FILT) üzerinden besler.",
+      meter: "VCC_FILT ↔ MIC (+) arası 2.2k–4.7k Ω"
+    }, "right");
+    wire([[850, 158], [876, 158], [876, 150]], "sig");
+    dot(876, 158, "sig");
+    wire([[876, 158], [924, 158]], "sig");
+    capH(924, 158, "C_MIC", "1 µF", {
+      code: "C_MIC", title: "C_MIC (1 µF) Mikrofon AC Kuplaj",
+      detail: "DC bias voltajını bloke eder, sadece AC ses sinyalini geçirir.",
+      meter: "DC akım geçirmez (OL)"
+    }, true, "left");
+    wire([[968, 158], [1032, 158]], "sig");
+
+    // 3.5 mm Stereo AUX Jak
+    const jakG = compGroup({
+      code: "3.5mm AUX", title: "3.5 mm Stereo TRS AUX Giriş Jakı",
+      detail: "Sleeve (GND) toprağa, Tip/Ring sinyal ucu R6 (10 kΩ) yük direnci ve C9 (1 µF) kuplaj kondansatörü üzerinden SPDT 'LINE' ucuna bağlanır.",
+      meter: "AUX takılı değilken R6 üzerinden GND'ye ~10 kΩ"
+    });
+    el("rect", { x: 804, y: 274, width: 66, height: 54, rx: 5, fill: "var(--comp-fill)", stroke: "var(--comp-stroke)", "stroke-width": 2 }, jakG);
+    txt(837, 293, "3.5mm", { size: 10, weight: "700", anchor: "middle", mono: true }, jakG);
+    txt(837, 309, "AUX JAK", { size: 9.5, weight: "600", fill: "var(--text-muted)", anchor: "middle", mono: true }, jakG);
+    wire([[837, 328], [837, 362]], "gnd");
+    gndSym(837, 362);
+
+    wire([[870, 294], [924, 294]], "sig");
+    dot(896, 294, "sig");
+    resistorV(896, 294, "R6", "10 kΩ", {
+      code: "R6", title: "R6 (10 kΩ) AUX Giriş Yük Direnci",
+      detail: "Kablo takılı değilken girişi toprağa referanslar.",
+      meter: "AUX Tip ↔ GND arası ~10 kΩ"
+    }, "right");
+    gndSym(896, 350);
+
+    capH(924, 294, "C9", "1 µF", {
+      code: "C9", title: "C9 (1 µF) AUX AC Kuplaj",
+      detail: "Ses kaynağının DC bileşenini keserek U1B'ye güvenli AC kuplaj sağlar.",
+      meter: "DC akım geçirmez (OL)"
+    }, true, "right");
+    wire([[968, 294], [1032, 294]], "sig");
+
+    // SPDT Anahtar
+    const swG = compGroup({
+      code: "SPDT", title: "SPDT Kaynak Seçici Anahtar (MIC / LINE)",
+      detail: "Üst uç MIC, alt uç LINE (AUX), orta (COM) uç R7 (10 kΩ) üzerinden U1B Pin 6 (−) bacağına gider.",
+      meter: "Anahtar konumuna göre COM ↔ seçili uç 0 Ω"
+    });
+    el("rect", { x: 1032, y: 144, width: 66, height: 164, rx: 6, fill: "var(--comp-fill)", stroke: "var(--block-stroke)", "stroke-width": 1.6, "stroke-dasharray": "4 3" }, swG);
+    el("circle", { cx: 1046, cy: 158, r: 4, fill: "var(--comp-fill)", stroke: "var(--comp-stroke)", "stroke-width": 2 }, swG);
+    el("circle", { cx: 1046, cy: 294, r: 4, fill: "var(--comp-fill)", stroke: "var(--comp-stroke)", "stroke-width": 2 }, swG);
+    el("circle", { cx: 1084, cy: 226, r: 4, fill: "var(--comp-fill)", stroke: "var(--comp-stroke)", "stroke-width": 2 }, swG);
+    el("line", { x1: 1080, y1: 226, x2: 1048, y2: 290, stroke: "var(--comp-stroke)", "stroke-width": 2.4 }, swG);
+    txt(1065, 172, "MIC", { size: 9.5, weight: "700", anchor: "middle", mono: true }, swG);
+    txt(1065, 280, "LINE", { size: 9.5, weight: "700", anchor: "middle", mono: true }, swG);
+    txt(1065, 208, "SPDT", { size: 10, weight: "700", fill: "var(--val-text)", anchor: "middle", mono: true }, swG);
+
+    // R7 -> U1B (10x Ön Yükselteç)
+    wire([[1088, 226], [1124, 226]], "sig");
+    resistorH(1124, 226, "R7", "10 kΩ", {
+      code: "R7", title: "R7 (10 kΩ) Ön Yükselteç Giriş Direnci",
+      detail: "SPDT COM ucundan U1B Pin 6 (−) bacağına gider. Kazanç = −R8 / R7 = −100k / 10k = −10×.",
+      meter: "SPDT COM ↔ U1 Pin 6 arası ~10 kΩ"
+    });
+    wire([[1180, 226], [1260, 226]], "sig");
+    dot(1234, 226, "sig");
+
+    wire([[1234, 226], [1234, 152], [1282, 152]], "sig");
+    resistorH(1282, 152, "R8", "100 kΩ", {
+      code: "R8", title: "R8 (100 kΩ) Ön Yükselteç Geri Besleme",
+      detail: "U1 Pin 6 (−) ile Pin 7 (Out) arasına bağlıdır; 10× kazancı belirler.",
+      meter: "U1 Pin 6 ↔ Pin 7 arası ~100 kΩ"
+    });
+    wire([[1338, 152], [1394, 152], [1394, 242], [1362, 242]], "preamp");
+    dot(1394, 242, "preamp");
+
+    opamp(1274, 242, "U1B", "Ön Yük. 10×", "6", "−", "5", "+", "7", {
+      code: "U1B (LM324 #1)", title: "U1B — Tersleyen Ön Yükselteç (Kazanç: 10×)",
+      detail: "Pin 5 (+) → Vref (1.57V), Pin 6 (−) giriş, Pin 7 (Out) → PRE_AMP_OUT (6 paralel filtreye ve ESP32 GPIO 1 koruma katına gider).",
+      meter: "Boşta Pin 5, 6, 7 = ~1.57 V DC"
+    });
+    wire([[1260, 258], [1226, 258], [1226, 294]], "vref");
+    vrefSym(1226, 294, "Vref (1.57V)", true);
+
+    // PRE_AMP_OUT Çıkış Bayrakları
+    wire([[1394, 242], [1448, 242]], "preamp");
+    dot(1448, 242, "preamp");
+    wire([[1448, 242], [1448, 200], [1474, 200]], "preamp");
+    netTag(1474, 200, "PRE_AMP_OUT (6 Banda)", "preamp", "right");
+
+    wire([[1448, 242], [1448, 286], [1474, 286]], "preamp");
+    netTag(1474, 286, "PRE_AMP_OUT → GPIO 1", "preamp", "right");
+
+    // -------------------------------------------------------------------------
+    // BLOK F — FİZİKSEL PİNOUT & KOD REHBERİ (SAĞ ÜST)
+    // -------------------------------------------------------------------------
+    blockFrame(1664, 48, 722, 412, "LM324 PİNOUT & FİZİKSEL BAĞLANTI REHBERİ");
+
+    // LM324N DIP-14 Üstten Görünüm
+    const dipG = compGroup({
+      code: "LM324N DIP-14", title: "LM324N Pinout Simetrisi (Üstten Görünüm — Çentik Yukarıda)",
+      detail: "Sol (1–7): 1-OutA, 2-InA−, 3-InA+, 4-Vcc(+5V), 5-InB+, 6-InB−, 7-OutB. Sağ (14–8): 14-OutD, 13-InD−, 12-InD+, 11-GND, 10-InC+, 9-InC−, 8-OutC.",
+      meter: "Pin 4 (+5V) ↔ Pin 11 (GND) tam ortada karşılıklıdır (~5.0V)"
+    });
+    const dx = 1800, dy = 96;
+    el("rect", { x: dx, y: dy, width: 84, height: 192, rx: 6, fill: "#0f172a", stroke: "#64748b", "stroke-width": 2 }, dipG);
+    el("path", { d: `M ${dx+31} ${dy} A 11 11 0 0 0 ${dx+53} ${dy}`, fill: "var(--bg-canvas)", stroke: "#64748b", "stroke-width": 1.8 }, dipG);
+    txt(dx + 42, dy + 90, "LM324N", { size: 12, weight: "700", fill: "#f8fafc", mono: true, anchor: "middle" }, dipG);
+    txt(dx + 42, dy + 108, "DIP-14", { size: 10, fill: "#94a3b8", mono: true, anchor: "middle" }, dipG);
+
+    const leftPins = [
+      { n: "1", lbl: "Out A", col: "#38bdf8" },
+      { n: "2", lbl: "In A (−)", col: "#fb923c" },
+      { n: "3", lbl: "In A (+)", col: "#c084fc" },
+      { n: "4", lbl: "Vcc (+5V)", col: "#f87171" },
+      { n: "5", lbl: "In B (+)", col: "#c084fc" },
+      { n: "6", lbl: "In B (−)", col: "#fb923c" },
+      { n: "7", lbl: "Out B", col: "#38bdf8" }
+    ];
+    const rightPins = [
+      { n: "14", lbl: "Out D", col: "#38bdf8" },
+      { n: "13", lbl: "In D (−)", col: "#fb923c" },
+      { n: "12", lbl: "In D (+)", col: "#c084fc" },
+      { n: "11", lbl: "GND", col: "#94a3b8" },
+      { n: "10", lbl: "In C (+)", col: "#c084fc" },
+      { n: "9",  lbl: "In C (−)", col: "#fb923c" },
+      { n: "8",  lbl: "Out C", col: "#38bdf8" }
+    ];
+
+    leftPins.forEach((p, i) => {
+      const py = dy + 20 + i * 25.5;
+      el("rect", { x: dx - 12, y: py - 5, width: 12, height: 10, fill: "#cbd5e1", stroke: "#475569" }, dipG);
+      txt(dx - 18, py, `${p.lbl} [${p.n}]`, { size: 10.5, weight: "700", fill: p.col, mono: true, anchor: "end" }, dipG);
+    });
+    rightPins.forEach((p, i) => {
+      const py = dy + 20 + i * 25.5;
+      el("rect", { x: dx + 84, y: py - 5, width: 12, height: 10, fill: "#cbd5e1", stroke: "#475569" }, dipG);
+      txt(dx + 102, py, `[${p.n}] ${p.lbl}`, { size: 10.5, weight: "700", fill: p.col, mono: true, anchor: "start" }, dipG);
+    });
+
+    // B10K Potansiyometre Pinout
+    const potRefG = compGroup({
+      code: "B10K PİNOUT", title: "10 kΩ Lineer Potansiyometre (Mili Sana Bakarken)",
+      detail: "1 (Sol): Filtre Çıkışı (Sinyal) | 2 (Orta / Silecek): 10 kΩ Toplama Direnci → SUM_NODE | 3 (Sağ): Vref (1.57V).",
+      meter: "Bacak 1–3 arası sabit ~10 kΩ | %50'de 2–3 arası ~5 kΩ"
+    });
+    const prx = 2175, pry = 132;
+    el("rect", { x: 2046, y: 82, width: 320, height: 158, rx: 6, fill: "var(--comp-fill)", stroke: "var(--block-stroke)", "stroke-width": 1.3 }, potRefG);
+    el("circle", { cx: prx, cy: pry, r: 24, fill: "var(--bg-canvas)", stroke: "var(--comp-stroke)", "stroke-width": 2 }, potRefG);
+    el("circle", { cx: prx, cy: pry, r: 10, fill: "#94a3b8", stroke: "#475569", "stroke-width": 1.5 }, potRefG);
+    txt(prx, pry - 35, "B10K POTANSİYOMETRE (ÖNDEN)", { size: 10.5, weight: "700", fill: "var(--ref-text)", mono: true, anchor: "middle" }, potRefG);
+    [-16, 0, 16].forEach((ox, i) => {
+      el("rect", { x: prx + ox - 3, y: pry + 24, width: 6, height: 16, fill: "#cbd5e1", stroke: "#475569" }, potRefG);
+      txt(prx + ox, pry + 49, String(i + 1), { size: 10.5, weight: "700", fill: "var(--pin-text)", mono: true, anchor: "middle" }, potRefG);
+    });
+    txt(2062, 200, "1 (Sol) : Filtre Çıkışı (Sinyal)", { size: 10, weight: "600", fill: "var(--wire-default)", mono: true }, potRefG);
+    txt(2062, 215, "2 (Orta): Silecek → 10k → SUM_NODE", { size: 10, weight: "600", fill: "var(--wire-sum)", mono: true }, potRefG);
+    txt(2062, 230, "3 (Sağ) : Ortak Vref (1.57V)", { size: 10, weight: "600", fill: "var(--wire-vref)", mono: true }, potRefG);
+
+    // 1N4148 Diyot Katot Rehberi
+    el("rect", { x: 2046, y: 254, width: 320, height: 186, rx: 6, fill: "var(--comp-fill)", stroke: "var(--block-stroke)", "stroke-width": 1.3 });
+    txt(2206, 274, "1N4148 DİYOT KATOT YÖNÜ", { size: 10.5, weight: "700", fill: "var(--ref-text)", mono: true, anchor: "middle" });
+    el("line", { x1: 2110, y1: 306, x2: 2152, y2: 306, stroke: "var(--comp-stroke)", "stroke-width": 2 });
+    el("rect", { x: 2152, y: 296, width: 84, height: 20, rx: 4, fill: "#fca5a5", stroke: "#dc2626", "stroke-width": 1.6 });
+    el("rect", { x: 2218, y: 296, width: 12, height: 20, fill: "#020617" });
+    el("line", { x1: 2236, y1: 306, x2: 2278, y2: 306, stroke: "var(--comp-stroke)", "stroke-width": 2 });
+    txt(2131, 330, "Anot (+)", { size: 9.5, weight: "700", fill: "var(--text-muted)", anchor: "middle", mono: true });
+    txt(2224, 330, "Katot (−) Şerit", { size: 9.5, weight: "700", fill: "#ef4444", anchor: "middle", mono: true });
+    txt(2062, 358, "• D1, D3: Siyah şerit +3.3V tarafında", { size: 10, fill: "var(--ref-text)", mono: true });
+    txt(2062, 378, "• D2, D4: Siyah şerit GPIO 1/2 tarafında", { size: 10, fill: "var(--ref-text)", mono: true });
+    txt(2062, 404, "KONDANSATÖR 3 HANELİ KODLAR:", { size: 10, weight: "700", fill: "var(--val-text)", mono: true });
+    txt(2062, 422, "104=100nF | 473=47nF | 223=22nF | 103=10nF", { size: 9.5, fill: "var(--text-muted)", mono: true });
+
+    // -------------------------------------------------------------------------
+    // BLOK C — U2 (LM324 #2) BANT 1, 2, 3, 4 PARALEL FİLTRELER
+    // -------------------------------------------------------------------------
+    blockFrame(36, 488, 920, 1040, "BLOK C — U2 (LM324 #2) BANT 1–4 PARALEL AKTİF FİLTRELER (Q ≈ 1.05)", "U2 Pin 4 → +5V | Pin 11 → GND | C5 (100 nF) | Pin 3, 5, 10, 12 → Vref");
+
+    netTag(60, 536, "PRE_AMP_OUT", "preamp", "right");
+    wire([[114, 548], [114, 1410]], "preamp", { width: 2.6 });
+
+    // BANT 1 — Sub-Bass (159.2 Hz 1. Derece LPF — U2A)
+    const yB1 = 636;
+    txt(144, 544, "BANT 1 — SUB-BASS (159.2 Hz 1. Derece LPF, Kazanç 1.00×) [U2A]", { size: 12, weight: "700", fill: "var(--ref-text)" });
+    dot(114, yB1 - 16, "preamp");
+    wire([[114, yB1 - 16], [176, yB1 - 16]], "preamp");
+    resistorH(176, yB1 - 16, "R10", "10 kΩ", {
+      code: "R10", title: "R10 (10 kΩ) Bant 1 Giriş Direnci",
+      detail: "PRE_AMP_OUT hattından U2A Pin 2 (−) bacağına girer.",
+      meter: "U1 Pin 7 ↔ U2 Pin 2 arası ~10 kΩ"
+    });
+    wire([[232, yB1 - 16], [398, yB1 - 16]], "sig");
+    dot(354, yB1 - 16, "sig");
+
+    wire([[354, yB1 - 16], [354, yB1 - 76], [406, yB1 - 76]], "sig");
+    resistorH(406, yB1 - 76, "R11", "10 kΩ", {
+      code: "R11", title: "R11 (10 kΩ) Bant 1 Geri Besleme",
+      detail: "U2 Pin 2 (−) ile Pin 1 (Out) arasında C10 ile paraleldir.",
+      meter: "U2 Pin 1 ↔ Pin 2 arası ~10 kΩ"
+    });
+    wire([[462, yB1 - 76], [534, yB1 - 76], [534, yB1]], "sig");
+
+    dot(354, yB1 - 76, "sig");
+    dot(534, yB1 - 76, "sig");
+    wire([[354, yB1 - 76], [354, yB1 - 118], [412, yB1 - 118]], "sig");
+    capH(412, yB1 - 118, "C10", "100 nF (104)", {
+      code: "C10 (104)", title: "C10 (100 nF / 104) Bant 1 LPF Kondansatörü",
+      detail: "fc = 1 / (2π · 10k · 100nF) = 159.2 Hz. R11 ile paraleldir.",
+      meter: "Uçları arasında kısa devre olmamalı"
+    });
+    wire([[456, yB1 - 118], [534, yB1 - 118], [534, yB1 - 76]], "sig");
+
+    opamp(412, yB1, "U2A", "159 Hz LPF", "2", "−", "3", "+", "1", {
+      code: "U2A (Bant 1)", title: "U2A — Sub-Bass 1. Derece LPF (fc = 159.2 Hz)",
+      detail: "Pin 3 (+) → Vref (1.57V). Pin 1 çıkışı P1 (1. Sol bacak) girişine gider.",
+      meter: "Boşta Pin 1 = ~1.57 V DC | Test tonu: 100 Hz"
+    });
+    wire([[398, yB1 + 16], [368, yB1 + 16], [368, yB1 + 44]], "vref");
+    vrefSym(368, yB1 + 44, "Vref", true);
+    wire([[500, yB1], [586, yB1]], "sig");
+    dot(534, yB1, "sig");
+    netTag(586, yB1, "B1_OUT → P1 (Pin 1)", "sig", "right");
+
+    // Yardımcı MFB Bant Çizici (Bant 2, 3, 4, 5)
+    function drawMFB(ox, oy, cfg) {
+      txt(ox + 28, oy - 92, cfg.header, { size: 12, weight: "700", fill: "var(--ref-text)" });
+      dot(ox, oy - 16, "preamp");
+      wire([[ox, oy - 16], [ox + 46, oy - 16]], "preamp");
+      resistorH(ox + 46, oy - 16, cfg.rIn, cfg.rInVal, {
+        code: cfg.rIn, title: `${cfg.rIn} (${cfg.rInVal}) ${cfg.bandName} Giriş Direnci`,
+        detail: `PRE_AMP_OUT hattından ${cfg.mName} ara düğümüne girer.`,
+        meter: `U1 Pin 7 ↔ ${cfg.mName} arası ~${cfg.rInVal}`
+      });
+      const mx = ox + 134;
+      const my = oy - 16;
+      wire([[ox + 102, my], [mx, my]], "sig");
+
+      wire([[mx, my], [mx, my + 22]], "sig");
+      resistorV(mx, my + 22, cfg.rVref, cfg.rVrefVal, {
+        code: cfg.rVref, title: `${cfg.rVref} (${cfg.rVrefVal}) ${cfg.bandName} Vref Direnci`,
+        detail: `${cfg.mName} düğümünden GND'ye DEĞİL, mutlaka Vref (1.57V) hattına bağlanır.`,
+        meter: `${cfg.mName} ↔ Vref (U1 Pin 1) arası ~${cfg.rVrefVal}`
+      }, "left");
+      vrefSym(mx, my + 78, "Vref", true);
+
+      wire([[mx, my], [mx + 42, my]], "sig");
+      capH(mx + 42, my, cfg.cIn, cfg.cInVal, {
+        code: cfg.cIn, title: `${cfg.cIn} (${cfg.cInVal}) ${cfg.bandName} Giriş Kondansatörü`,
+        detail: `${cfg.mName} ara düğümü ile ${cfg.opName} Pin ${cfg.pMinus} (−) arasındadır.`,
+        meter: "Bacakları arasında kısa devre olmamalı"
+      });
+      const opX = ox + 298;
+      wire([[mx + 86, my], [opX - 14, my]], "sig");
+      dot(opX - 32, my, "sig");
+
+      wire([[mx, my], [mx, oy - 64], [mx + 102, oy - 64]], "sig");
+      capH(mx + 102, oy - 64, cfg.cOut, cfg.cOutVal, {
+        code: cfg.cOut, title: `${cfg.cOut} (${cfg.cOutVal}) ${cfg.bandName} Geri Besleme Kondansatörü`,
+        detail: `${cfg.mName} ara düğümü ile ${cfg.opName} Pin ${cfg.pOut} (Out) arasındadır.`,
+        meter: "Bacakları arasında kısa devre olmamalı"
+      });
+      const outX = opX + 110;
+      wire([[mx + 146, oy - 64], [outX, oy - 64], [outX, oy]], "sig");
+
+      wire([[opX - 32, my], [opX - 32, oy - 108], [opX + 12, oy - 108]], "sig");
+      resistorH(opX + 12, oy - 108, cfg.rFb, cfg.rFbVal, {
+        code: cfg.rFb, title: `${cfg.rFb} (${cfg.rFbVal}) ${cfg.bandName} Geri Besleme Direnci`,
+        detail: `${cfg.opName} Pin ${cfg.pMinus} (−) ile Pin ${cfg.pOut} (Out) arasındadır.`,
+        meter: `Pin ${cfg.pMinus} ↔ Pin ${cfg.pOut} arası ~${cfg.rFbVal}`
+      });
+      wire([[opX + 68, oy - 108], [outX, oy - 108], [outX, oy - 64]], "sig");
+      dot(outX, oy - 64, "sig");
+
+      opamp(opX, oy, cfg.opName, cfg.sub, cfg.pMinus, "−", cfg.pPlus, "+", cfg.pOut, {
+        code: `${cfg.opName} (${cfg.bandName})`,
+        title: `${cfg.opName} — ${cfg.header}`,
+        detail: `Pin ${cfg.pPlus} (+) → Vref (1.57V). 4 eleman (${cfg.rIn}, ${cfg.rVref}, ${cfg.cIn}, ${cfg.cOut}) ${cfg.mName} düğümünde birleşir.`,
+        meter: `Boşta Pin ${cfg.pOut} = ~1.57 V DC | Test: ${cfg.testHz}`
+      });
+      wire([[opX - 14, oy + 16], [opX - 44, oy + 16], [opX - 44, oy + 42]], "vref");
+      vrefSym(opX - 44, oy + 42, "Vref", true);
+
+      wire([[opX + 88, oy], [outX + 38, oy]], "sig");
+      dot(outX, oy, "sig");
+      netTag(outX + 38, oy, cfg.outTag, "sig", "right");
+
+      mNode(mx, my, cfg.mName, {
+        code: `${cfg.mName} DÜĞÜMÜ`,
+        title: `${cfg.mName} Ara Düğümü (4 Bacak Birleşimi)`,
+        detail: `Bu düğümde tam 4 bacak birleşir: ${cfg.rIn} (${cfg.rInVal}), ${cfg.rVref} (${cfg.rVrefVal} → Vref), ${cfg.cIn} (${cfg.cInVal} → Pin ${cfg.pMinus}) ve ${cfg.cOut} (${cfg.cOutVal} → Pin ${cfg.pOut}).`,
+        meter: `Boşta ~1.57 V DC | ${cfg.rVref} üzerinden Vref'e ~${cfg.rVrefVal}`
+      });
+    }
+
+    drawMFB(114, 892, {
+      header: "BANT 2 — BASS (322.9 Hz 2. Derece MFB BPF | Q=1.05, Kazanç 1.10×) [U2B]",
+      bandName: "Bant 2", mName: "M2", opName: "U2B", sub: "323 Hz BPF",
+      rIn: "R12", rInVal: "10 kΩ", rVref: "R13", rVrefVal: "10 kΩ",
+      cIn: "C11", cInVal: "47 nF (473)", cOut: "C12", cOutVal: "47 nF (473)",
+      rFb: "R14", rFbVal: "22 kΩ", pMinus: "6", pPlus: "5", pOut: "7",
+      outTag: "B2_OUT → P2 (Pin 1)", testHz: "320 Hz"
+    });
+
+    drawMFB(114, 1152, {
+      header: "BANT 3 — LOW-MID (689.8 Hz 2. Derece MFB BPF | Q=1.05, Kazanç 1.10×) [U2C]",
+      bandName: "Bant 3", mName: "M3", opName: "U2C", sub: "690 Hz BPF",
+      rIn: "R15", rInVal: "10 kΩ", rVref: "R16", rVrefVal: "10 kΩ",
+      cIn: "C13", cInVal: "22 nF (223)", cOut: "C14", cOutVal: "22 nF (223)",
+      rFb: "R17", rFbVal: "22 kΩ", pMinus: "9", pPlus: "10", pOut: "8",
+      outTag: "B3_OUT → P3 (Pin 1)", testHz: "700 Hz"
+    });
+
+    drawMFB(114, 1412, {
+      header: "BANT 4 — HIGH-MID (1517.5 Hz 2. Derece MFB BPF | Q=1.05, Kazanç 1.10×) [U2D]",
+      bandName: "Bant 4", mName: "M4", opName: "U2D", sub: "1517 Hz BPF",
+      rIn: "R18", rInVal: "10 kΩ", rVref: "R19", rVrefVal: "10 kΩ",
+      cIn: "C15", cInVal: "10 nF (103)", cOut: "C16", cOutVal: "10 nF (103)",
+      rFb: "R20", rFbVal: "22 kΩ", pMinus: "13", pPlus: "12", pOut: "14",
+      outTag: "B4_OUT → P4 (Pin 1)", testHz: "1500 Hz"
+    });
+
+    // -------------------------------------------------------------------------
+    // BLOK D — U3 (LM324 #3) BANT 5–6, POTANSİYOMETRELER & TOPLAYICI (U3C)
+    // -------------------------------------------------------------------------
+    blockFrame(984, 488, 846, 1040, "BLOK D — U3 (LM324 #3) BANT 5–6, POTANSİYOMETRELER (P1–P6) & TOPLAYICI (U3C)", "U3 Pin 4 → +5V | Pin 11 → GND | C6 (100 nF)");
+
+    netTag(1004, 536, "PRE_AMP_OUT", "preamp", "right");
+    wire([[1058, 548], [1058, 880]], "preamp", { width: 2.6 });
+
+    drawMFB(1058, 650, {
+      header: "BANT 5 — PRESENCE (3283.1 Hz 2. Derece MFB BPF | Q=1.03, Kazanç 1.06×) [U3A]",
+      bandName: "Bant 5", mName: "M5", opName: "U3A", sub: "3283 Hz BPF",
+      rIn: "R21", rInVal: "4.7 kΩ", rVref: "R22", rVrefVal: "4.7 kΩ",
+      cIn: "C17", cInVal: "10 nF (103)", cOut: "C18", cOutVal: "10 nF (103)",
+      rFb: "R23", rFbVal: "10 kΩ", pMinus: "2", pPlus: "3", pOut: "1",
+      outTag: "B5_OUT → P5 (Pin 1)", testHz: "3300 Hz"
+    });
+
+    // BANT 6 — Treble (7234.3 Hz 1. Derece HPF — U3B)
+    const yB6 = 886;
+    txt(1086, yB6 - 78, "BANT 6 — TREBLE (7234.3 Hz 1. Derece HPF, Kazanç 1.00×) [U3B]", { size: 12, weight: "700", fill: "var(--ref-text)" });
+    dot(1058, yB6 - 16, "preamp");
+    wire([[1058, yB6 - 16], [1102, yB6 - 16]], "preamp");
+    capH(1102, yB6 - 16, "C19", "10 nF (103)", {
+      code: "C19 (103)", title: "C19 (10 nF / 103) Bant 6 HPF Kondansatörü",
+      detail: "fc = 1 / (2π · 2.2k · 10nF) = 7234.3 Hz. R24 ile seri bağlanır.",
+      meter: "Kısa devre olmamalı"
+    });
+    wire([[1146, yB6 - 16], [1186, yB6 - 16]], "sig");
+    resistorH(1186, yB6 - 16, "R24", "2.2 kΩ", {
+      code: "R24", title: "R24 (2.2 kΩ) Bant 6 Giriş Direnci",
+      detail: "C19 çıkışından U3B Pin 6 (−) bacağına gider.",
+      meter: "C19 çıkışı ↔ U3 Pin 6 arası ~2.2 kΩ"
+    });
+    wire([[1242, yB6 - 16], [1342, yB6 - 16]], "sig");
+    dot(1312, yB6 - 16, "sig");
+
+    wire([[1312, yB6 - 16], [1312, yB6 - 68], [1362, yB6 - 68]], "sig");
+    resistorH(1362, yB6 - 68, "R25", "2.2 kΩ", {
+      code: "R25", title: "R25 (2.2 kΩ) Bant 6 Geri Besleme",
+      detail: "U3 Pin 6 (−) ile Pin 7 (Out) arasındadır.",
+      meter: "U3 Pin 6 ↔ Pin 7 arası ~2.2 kΩ"
+    });
+    wire([[1418, yB6 - 68], [1466, yB6 - 68], [1466, yB6]], "sig");
+
+    opamp(1356, yB6, "U3B", "7.23k HPF", "6", "−", "5", "+", "7", {
+      code: "U3B (Bant 6)", title: "U3B — Treble 1. Derece HPF (fc = 7234.3 Hz)",
+      detail: "Pin 5 (+) → Vref (1.57V). Pin 7 çıkışı P6 (Pin 1) girişine gider.",
+      meter: "Boşta Pin 7 = ~1.57 V DC | Test: 4500 Hz (Nyquist 5 kHz)"
+    });
+    wire([[1342, yB6 + 16], [1312, yB6 + 16], [1312, yB6 + 42]], "vref");
+    vrefSym(1312, yB6 + 42, "Vref", true);
+    wire([[1444, yB6], [1504, yB6]], "sig");
+    dot(1466, yB6, "sig");
+    netTag(1504, yB6, "B6_OUT → P6 (Pin 1)", "sig", "right");
+
+    // POTANSİYOMETRELER (P1–P6) & TOPLAYICI (U3C)
+    txt(1012, 994, "POTANSİYOMETRE KATI (P1–P6, 10 kΩ Lineer) & TOPLAYICI YÜKSELTEÇ (U3C)", { size: 12, weight: "700", fill: "var(--ref-text)" });
+
+    const potStartY = 1046;
+    const potStepY = 72;
+    const potNames = [
+      { p: "P1", r: "R26", b: "B1_OUT" },
+      { p: "P2", r: "R27", b: "B2_OUT" },
+      { p: "P3", r: "R28", b: "B3_OUT" },
+      { p: "P4", r: "R29", b: "B4_OUT" },
+      { p: "P5", r: "R30", b: "B5_OUT" },
+      { p: "P6", r: "R31", b: "B6_OUT" }
+    ];
+
+    // Ortak Vref barası (Potların 3. bacakları)
+    wire([[1110, potStartY + 18], [1110, potStartY + 5 * potStepY + 38]], "vref", { width: 2.2 });
+    vrefSym(1110, potStartY + 5 * potStepY + 38, "Vref (1.57V)", true);
+
+    // Ortak SUM_NODE barası
+    const sumX = 1364;
+    wire([[sumX, potStartY], [sumX, potStartY + 5 * potStepY]], "sum", { width: 2.8 });
+
+    potNames.forEach((item, idx) => {
+      const py = potStartY + idx * potStepY;
+      netTag(1008, py - 14, item.b, "sig", "right");
+      wire([[1068, py - 14], [1152, py - 14]], "sig");
+
+      wire([[1110, py + 18], [1152, py + 18]], "vref");
+      dot(1110, py + 18, "vref");
+
+      const pg = compGroup({
+        code: `${item.p} (B10K)`,
+        title: `${item.p} (10 kΩ Lineer Pot) & ${item.r} (10 kΩ Toplama Direnci)`,
+        detail: `Pin 1 (Sol): ${item.b} | Pin 3 (Sağ): Vref (1.57V) | Pin 2 (Orta/Silecek): ${item.r} (10 kΩ) → SUM_NODE (U3 Pin 9).`,
+        meter: `Pot %50'de: Orta↔Vref ~5 kΩ | Orta↔U3 Pin 9 ~10 kΩ`
+      });
+      el("rect", { x: 1152, y: py - 22, width: 46, height: 48, rx: 4, fill: "var(--comp-fill)", stroke: "var(--comp-stroke)", "stroke-width": 1.8 }, pg);
+      txt(1175, py - 6, item.p, { size: 11, weight: "700", fill: "var(--ref-text)", mono: true, anchor: "middle" }, pg);
+      txt(1175, py + 9, "B10K", { size: 9, weight: "600", fill: "var(--val-text)", mono: true, anchor: "middle" }, pg);
+      txt(1145, py - 14, "1", { size: 9.5, weight: "700", fill: "var(--pin-text)", mono: true, anchor: "end" }, pg);
+      txt(1145, py + 18, "3", { size: 9.5, weight: "700", fill: "var(--pin-text)", mono: true, anchor: "end" }, pg);
+      txt(1205, py - 10, "2", { size: 9.5, weight: "700", fill: "var(--pin-text)", mono: true, anchor: "start" }, pg);
+      el("line", { x1: 1198, y1: py, x2: 1238, y2: py, stroke: "var(--comp-stroke)", "stroke-width": 2 }, pg);
+
+      resistorH(1238, py, item.r, "10 kΩ", {
+        code: item.r, title: `${item.r} (10 kΩ) Toplama Direnci`,
+        detail: `${item.p} orta (2.) bacağından SUM_NODE (U3 Pin 9) hattına gider.`,
+        meter: `${item.p} orta bacak ↔ U3 Pin 9 arası ~10 kΩ`
+      });
+      wire([[1294, py], [sumX, py]], "sum");
+      dot(sumX, py, "sum");
+    });
+
+    // Toplayıcı Yükselteç (U3C)
+    const sumY = 1226;
+    dot(sumX, sumY, "sum");
+    wire([[sumX, sumY], [1504, sumY]], "sum", { width: 2.8 });
+    netTag(1386, sumY - 24, "SUM_NODE (U3 Pin 9)", "sum", "right");
+
+    dot(1480, sumY, "sum");
+    wire([[1480, sumY], [1480, sumY - 68], [1530, sumY - 68]], "sum");
+    resistorH(1530, sumY - 68, "R32", "10 kΩ", {
+      code: "R32", title: "R32 (10 kΩ) Toplayıcı Geri Besleme Direnci",
+      detail: "U3C Pin 9 (−) ile Pin 8 (EQ_OUT) arasındadır.",
+      meter: "U3 Pin 8 ↔ Pin 9 arası ~10 kΩ"
+    });
+    wire([[1586, sumY - 68], [1642, sumY - 68], [1642, sumY + 16]], "sig");
+
+    opamp(1518, sumY + 16, "U3C", "Toplayıcı", "9", "−", "10", "+", "8", {
+      code: "U3C (Toplayıcı)", title: "U3C — 6-Bant Tersleyen Toplayıcı Yükselteç",
+      detail: "Pin 9 (−) ← SUM_NODE (6× 10 kΩ) | Pin 10 (+) → Vref (1.57V) | Pin 8 → EQ_OUT (ESP32 GPIO 2 koruma katına).",
+      meter: "Boşta Pin 8, 9, 10 = ~1.57 V DC"
+    });
+    wire([[1504, sumY + 32], [1470, sumY + 32], [1470, sumY + 64]], "vref");
+    vrefSym(1470, sumY + 64, "Vref (1.57V)", true);
+
+    wire([[1606, sumY + 16], [1676, sumY + 16]], "sig");
+    dot(1642, sumY + 16, "sig");
+    netTag(1676, sumY + 16, "EQ_OUT → GPIO 2", "sig", "right");
+
+    // -------------------------------------------------------------------------
+    // BLOK E — ESP32-S3 ÇİFT KANAL ADC & KORUMA KATI (SAĞ ALT)
+    // -------------------------------------------------------------------------
+    blockFrame(1856, 488, 530, 946, "BLOK E — ESP32-S3 ÇİFT KANAL ADC & KORUMA KATI", "10 kHz/ch • 12-bit • 1N4148 Clamp");
+
+    // --- KANAL 1: HAM SİNYAL (GPIO 1) ---
+    const yG1 = 684;
+    txt(1880, 542, "KANAL 1: HAM SİNYAL KORUMA & ANTİ-ALİASİNG (GPIO 1)", { size: 11.5, weight: "700", fill: "var(--wire-preamp)" });
+    netTag(1876, yG1, "PRE_AMP_OUT", "preamp", "right");
+    wire([[1968, yG1], [1994, yG1]], "preamp");
+    resistorH(1994, yG1, "R9", "1 kΩ", {
+      code: "R9", title: "R9 (1 kΩ) GPIO 1 Akım Sınırlama & RC Filtre",
+      detail: "U1 Pin 7 çıkışından GPIO 1 koruma diyotlarına akımı sınırlar; C20 (22 nF) ile fc ≈ 7.23 kHz anti-aliasing oluşturur.",
+      meter: "U1 Pin 7 ↔ ESP32 GPIO 1 arası ~1 kΩ"
+    });
+    wire([[2050, yG1], [2200, yG1]], "gpio");
+    dot(2092, yG1, "gpio");
+    dot(2156, yG1, "gpio");
+
+    // C20 (22nF Anti-Aliasing)
+    wire([[2092, yG1], [2092, yG1 + 26]], "gpio");
+    capV(2092, yG1 + 26, "C20", "22 nF (223)", {
+      code: "C20 (223)", title: "C20 (22 nF / 223) GPIO 1 Anti-Aliasing Filtresi",
+      detail: "R9 (1 kΩ) ile birlikte 7.23 kHz RC alçak geçiren anti-aliasing filtresi oluşturur.",
+      meter: "Kısa devre olmamalı"
+    }, false, "left");
+    gndSym(2092, yG1 + 70);
+
+    // D1 (+3.3V) & D2 (GND)
+    wire([[2156, yG1], [2156, yG1 - 24]], "gpio");
+    diodeV(2156, yG1 - 62, "D1", "1N4148", "up", {
+      code: "D1 (1N4148)", title: "D1 — GPIO 1 Üst Gerilim Koruması (+3.3V)",
+      detail: "Anot GPIO 1'de, Katot (siyah şerit) +3.3V hattındadır.",
+      meter: "Diyot kademesinde GPIO1(+) → +3.3V(−) ~0.6 V"
+    });
+    pwrSym(2156, yG1 - 62, "+3.3V", "vcc");
+
+    wire([[2156, yG1], [2156, yG1 + 26]], "gpio");
+    diodeV(2156, yG1 + 26, "D2", "1N4148", "up", {
+      code: "D2 (1N4148)", title: "D2 — GPIO 1 Alt Gerilim Koruması (GND)",
+      detail: "Katot (siyah şerit) GPIO 1'de, Anot GND'dedir.",
+      meter: "Diyot kademesinde GND(+) → GPIO1(−) ~0.6 V"
+    });
+    gndSym(2156, yG1 + 64);
+
+    // --- KANAL 2: EQ SİNYAL (GPIO 2) ---
+    const yG2 = 950;
+    txt(1880, 814, "KANAL 2: EQ SİNYAL KORUMA & ANTİ-ALİASİNG (GPIO 2)", { size: 11.5, weight: "700", fill: "var(--wire-gpio)" });
+    netTag(1876, yG2, "EQ_OUT (U3.8)", "sig", "right");
+    wire([[1976, yG2], [1994, yG2]], "sig");
+    resistorH(1994, yG2, "R33", "1 kΩ", {
+      code: "R33", title: "R33 (1 kΩ) GPIO 2 Akım Sınırlama & RC Filtre",
+      detail: "U3 Pin 8 (EQ_OUT) çıkışından GPIO 2'ye akımı sınırlar; C21 (22 nF) ile anti-aliasing oluşturur.",
+      meter: "U3 Pin 8 ↔ ESP32 GPIO 2 arası ~1 kΩ"
+    });
+    wire([[2050, yG2], [2200, yG2]], "gpio");
+    dot(2092, yG2, "gpio");
+    dot(2156, yG2, "gpio");
+
+    wire([[2092, yG2], [2092, yG2 + 26]], "gpio");
+    capV(2092, yG2 + 26, "C21", "22 nF (223)", {
+      code: "C21 (223)", title: "C21 (22 nF / 223) GPIO 2 Anti-Aliasing Filtresi",
+      detail: "R33 (1 kΩ) ile birlikte 7.23 kHz RC alçak geçiren anti-aliasing filtresi oluşturur.",
+      meter: "Kısa devre olmamalı"
+    }, false, "left");
+    gndSym(2092, yG2 + 70);
+
+    wire([[2156, yG2], [2156, yG2 - 24]], "gpio");
+    diodeV(2156, yG2 - 62, "D3", "1N4148", "up", {
+      code: "D3 (1N4148)", title: "D3 — GPIO 2 Üst Gerilim Koruması (+3.3V)",
+      detail: "Anot GPIO 2'de, Katot (siyah şerit) +3.3V hattındadır.",
+      meter: "Diyot kademesinde GPIO2(+) → +3.3V(−) ~0.6 V"
+    });
+    pwrSym(2156, yG2 - 62, "+3.3V", "vcc");
+
+    wire([[2156, yG2], [2156, yG2 + 26]], "gpio");
+    diodeV(2156, yG2 + 26, "D4", "1N4148", "up", {
+      code: "D4 (1N4148)", title: "D4 — GPIO 2 Alt Gerilim Koruması (GND)",
+      detail: "Katot (siyah şerit) GPIO 2'de, Anot GND'dedir.",
+      meter: "Diyot kademesinde GND(+) → GPIO2(−) ~0.6 V"
+    });
+    gndSym(2156, yG2 + 64);
+
+    // --- ESP32-S3 MODÜL KUTUSU ---
+    const espG = compGroup({
+      code: "ESP32-S3", title: "ESP32-S3-DevKitC — Çift Çekirdekli FreeRTOS Veri Toplama",
+      detail: "Core 1: GPIO 1 (Ham) & GPIO 2 (EQ) 10 kHz/kanal 12-bit ADC örnekleme | Core 0: Çift tamponlu (Double Buffering) 921600 baud USB-UART akışı (0xFFFF başlık) → MATLAB.",
+      meter: "Boşta GPIO 1 ve GPIO 2 = ~1.57 V DC (0–3.3V güvenli aralık)"
+    });
+    el("rect", { x: 1894, y: 1110, width: 454, height: 288, rx: 10, fill: "#020617", stroke: "#10b981", "stroke-width": 2.4 }, espG);
+    txt(2121, 1140, "ESP32-S3-DevKitC (Dual-Core FreeRTOS)", { size: 13.5, weight: "700", fill: "#34d399", mono: true, anchor: "middle" }, espG);
+    txt(2121, 1162, "12-bit ADC • 10 kHz / Kanal • 921600 baud Binary UART", { size: 10, fill: "#94a3b8", anchor: "middle" }, espG);
+    el("line", { x1: 1912, y1: 1180, x2: 2330, y2: 1180, stroke: "#1e293b", "stroke-width": 1.5 }, espG);
+
+    txt(1918, 1212, "● GPIO 1 (ADC1_CH0) ← Ham Sinyal (U1B)", { size: 11, weight: "700", fill: "#38bdf8", mono: true }, espG);
+    txt(1918, 1244, "● GPIO 2 (ADC1_CH1) ← EQ Sinyali (U3C)", { size: 11, weight: "700", fill: "#34d399", mono: true }, espG);
+    txt(1918, 1276, "● +3.3V             → D1, D3 Üst Koruma", { size: 11, fill: "#f87171", mono: true }, espG);
+    txt(1918, 1308, "● GND               → Ortak Analog Toprak", { size: 11, fill: "#cbd5e1", mono: true }, espG);
+    txt(1918, 1344, "● USB-C (Native)    → MATLAB (0xFFFF Sync)", { size: 10.5, fill: "#fbbf24", mono: true }, espG);
+    txt(1918, 1372, "Core 1: 100 µs ADC | Core 0: Double-Buffer TX", { size: 9.5, fill: "#64748b", mono: true }, espG);
+
+    // GPIO 1 ve GPIO 2 hatlarını ESP32 kutusuna bağla
+    wire([[2200, yG1], [2310, yG1], [2310, 1110]], "gpio");
+    netTag(2200, yG1, "GPIO 1", "gpio", "right");
+    wire([[2200, yG2], [2260, yG2], [2260, 1110]], "gpio");
+    netTag(2200, yG2, "GPIO 2", "gpio", "right");
+    wire([[1960, 1398], [1960, 1412]], "gnd");
+    gndSym(1960, 1412);
+
+    // =========================================================================
+    // ZOOM / PAN / HIZLI ODAK / HAT VURGULAMA / PNG & SVG EXPORT
+    // =========================================================================
+    const FOCUS_PRESETS = {
+      all:    { x: 0,    y: 0,   w: 2420, h: 1560 },
+      u1:     { x: 18,   y: 26,  w: 1640, h: 460  },
+      u2:     { x: 18,   y: 470, w: 960,  h: 1080 },
+      u3:     { x: 966,  y: 470, w: 882,  h: 1080 },
+      esp:    { x: 1838, y: 470, w: 568,  h: 985  },
+      pinout: { x: 1646, y: 26,  w: 758,  h: 460  }
+    };
+
+    function applyViewBox() {
+      svgEl.setAttribute("viewBox", `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+      const pct = Math.round((FULL_VB.w / vb.w) * 100);
+      document.getElementById("zoomBadge").textContent = `Zoom: ${pct}%`;
+    }
+
+    function focusView(key) {
+      const target = FOCUS_PRESETS[key] || FULL_VB;
+      vb = { ...target };
+      applyViewBox();
+      document.querySelectorAll(".focus-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.focus === key);
+      });
+    }
+
+    function zoomBy(factor, cx = vb.x + vb.w / 2, cy = vb.y + vb.h / 2) {
+      const newW = Math.min(3400, Math.max(300, vb.w / factor));
+      const newH = newW * (FULL_VB.h / FULL_VB.w);
+      vb.x = cx - (cx - vb.x) * (newW / vb.w);
+      vb.y = cy - (cy - vb.y) * (newH / vb.h);
+      vb.w = newW;
+      vb.h = newH;
+      applyViewBox();
+    }
+
+    viewport.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const rect = svgEl.getBoundingClientRect();
+      const mx = vb.x + ((e.clientX - rect.left) / rect.width) * vb.w;
+      const my = vb.y + ((e.clientY - rect.top) / rect.height) * vb.h;
+      zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15, mx, my);
+    }, { passive: false });
+
+    let isPanning = false;
+    let startPt = { x: 0, y: 0 };
+
+    viewport.addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
+      isPanning = true;
+      startPt = { x: e.clientX, y: e.clientY };
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (!isPanning) return;
+      const rect = svgEl.getBoundingClientRect();
+      const dx = (e.clientX - startPt.x) * (vb.w / rect.width);
+      const dy = (e.clientY - startPt.y) * (vb.h / rect.height);
+      vb.x -= dx;
+      vb.y -= dy;
+      startPt = { x: e.clientX, y: e.clientY };
+      applyViewBox();
+    });
+    window.addEventListener("mouseup", () => { isPanning = false; });
+
+    viewport.addEventListener("touchstart", (e) => {
+      if (e.touches.length === 1) {
+        isPanning = true;
+        startPt = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      }
+    }, { passive: true });
+    viewport.addEventListener("touchmove", (e) => {
+      if (!isPanning || e.touches.length !== 1) return;
+      const rect = svgEl.getBoundingClientRect();
+      const dx = (e.touches[0].clientX - startPt.x) * (vb.w / rect.width);
+      const dy = (e.touches[0].clientY - startPt.y) * (vb.h / rect.height);
+      vb.x -= dx;
+      vb.y -= dy;
+      startPt = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      applyViewBox();
+    }, { passive: true });
+    viewport.addEventListener("touchend", () => { isPanning = false; });
+
+    // Hat (Net) Vurgulama
+    function highlightNet(net) {
+      document.querySelectorAll(".net-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.net === net);
+      });
+      document.querySelectorAll(".net-el").forEach(n => n.classList.remove("net-highlight"));
+
+      if (net === "all") {
+        svgEl.classList.remove("net-filter-active");
+      } else {
+        svgEl.classList.add("net-filter-active");
+        const targets = net === "pwr" ? ["vcc", "gnd"] : [net];
+        targets.forEach(t => {
+          document.querySelectorAll(`.net-el[data-net="${t}"]`).forEach(n => n.classList.add("net-highlight"));
+        });
+      }
+    }
+
+    // Tema Değiştir (Koyu KiCad <-> Açık README)
+    function toggleTheme() {
+      const isLight = document.body.classList.toggle("light-cad");
+      document.getElementById("btnTheme").textContent = isLight ? "Koyu Tema (KiCad)" : "Açık Tema (README)";
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("statusToast");
+      t.textContent = msg;
+      setTimeout(() => { if (t.textContent === msg) t.textContent = ""; }, 3000);
+    }
+
+    // Aktif CSS değişkenlerini dışa aktarılacak SVG içine gömer
+    function buildStandaloneSVGString() {
+      const cs = getComputedStyle(document.body);
+      const varNames = [
+        "--bg-canvas", "--sheet-border", "--block-bg", "--block-stroke",
+        "--text-main", "--text-muted", "--comp-stroke", "--comp-fill",
+        "--opamp-fill", "--opamp-stroke", "--pin-text", "--val-text",
+        "--ref-text", "--wire-default", "--wire-vcc", "--wire-gnd",
+        "--wire-vref", "--wire-preamp", "--wire-sum", "--wire-gpio", "--m-node"
+      ];
+      let cssVars = ":root {\n";
+      varNames.forEach(v => {
+        cssVars += `  ${v}: ${cs.getPropertyValue(v).trim()};\n`;
+      });
+      cssVars += "}\n";
+
+      const clone = svgEl.cloneNode(true);
+      clone.setAttribute("xmlns", NS);
+      clone.setAttribute("viewBox", `0 0 ${FULL_VB.w} ${FULL_VB.h}`);
+      clone.setAttribute("width", FULL_VB.w);
+      clone.setAttribute("height", FULL_VB.h);
+
+      const styleNode = document.createElementNS(NS, "style");
+      styleNode.textContent = cssVars + "text { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; }";
+      clone.insertBefore(styleNode, clone.firstChild);
+
+      const bg = document.createElementNS(NS, "rect");
+      bg.setAttribute("x", "0");
+      bg.setAttribute("y", "0");
+      bg.setAttribute("width", FULL_VB.w);
+      bg.setAttribute("height", FULL_VB.h);
+      bg.setAttribute("fill", cs.getPropertyValue("--bg-canvas").trim());
+      clone.insertBefore(bg, styleNode.nextSibling);
+
+      return new XMLSerializer().serializeToString(clone);
+    }
+
+    // SVG Dışa Aktar
+    function exportSVG() {
+      try {
+        const svgStr = buildStandaloneSVGString();
+        const blob = new Blob([svgStr], { type: "image/svg+xml;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "6-Band_Analog_EQ_Schematic.svg";
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast("✓ SVG indirildi");
+      } catch (err) {
+        showToast("SVG dışa aktarma hatası");
+      }
+    }
+
+    // Yüksek Çözünürlüklü PNG Dışa Aktar (GitHub README için)
+    function exportPNG() {
+      try {
+        showToast("PNG oluşturuluyor...");
+        const svgStr = buildStandaloneSVGString();
+        const blob = new Blob([svgStr], { type: "image/svg+xml;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const img = new Image();
+        img.onload = () => {
+          const scale = 1.5; // 3630 x 2340 yüksek çözünürlüklü README çıktısı
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(FULL_VB.w * scale);
+          canvas.height = Math.round(FULL_VB.h * scale);
+          const ctx = canvas.getContext("2d");
+          ctx.scale(scale, scale);
+          ctx.drawImage(img, 0, 0, FULL_VB.w, FULL_VB.h);
+          URL.revokeObjectURL(url);
+
+          const pngUrl = canvas.toDataURL("image/png");
+          const a = document.createElement("a");
+          a.href = pngUrl;
+          a.download = "schematic_preview.png";
+          a.click();
+          showToast("✓ schematic_preview.png indirildi");
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          showToast("PNG oluşturulamadı");
+        };
+        img.src = url;
+      } catch (err) {
+        showToast("PNG dışa aktarma hatası");
+      }
+    }
+
+    applyViewBox();
+  </script>
+</body>
+</html>

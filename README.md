@@ -76,8 +76,11 @@ Built on perforated PCB using three **LM324** quad op-amps and housed in a custo
 
 *\*Note on Band 6 & Nyquist Limit: With a `10 kHz`/channel ADC sampling rate ($f_{Nyquist} = 5\text{ kHz}$), Bands 1–5 operate fully inside the digitized spectrum, while Band 6 appears as a high-frequency roll-in above `4.2 kHz`—serving as a practical demonstration of Nyquist–Shannon sampling limits.*
 
-> View the interactive KiCad-style schematic in [`hardware/schematic.html`](hardware/schematic.html).
+### Circuit Schematic
 
+[![Interactive KiCad-Style Schematic](hardware/schematic_preview.png)](https://<kullanici-adin>.github.io/6-band-analog-eq-dsp-analyzer/hardware/schematic.html)
+
+> **[Open Live Interactive Schematic](https://<kullanici-adin>.github.io/6-band-analog-eq-dsp-analyzer/hardware/schematic.html)** — Click components or `M2–M5` nodes to inspect multimeter verification values, highlight `Vref` / `PRE_AMP_OUT` / `SUM_NODE` nets, or export SVG/PNG.
 | Hardware Assembly | Perfboard Soldering |
 | :---: | :---: |
 | ![Hardware Enclosure](media/hardware_build.jpg) | ![Perfboard Bottom](media/pcb_soldering.jpg) |

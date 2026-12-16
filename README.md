@@ -83,7 +83,7 @@ Built on perforated PCB using three **LM324** quad op-amps and housed in a custo
 > **[Open Live Interactive Schematic](https://<kullanici-adin>.github.io/6-band-analog-eq-dsp-analyzer/hardware/schematic.html)** — Click components or `M2–M5` nodes to inspect multimeter verification values, highlight `Vref` / `PRE_AMP_OUT` / `SUM_NODE` nets, or export SVG/PNG.
 | Hardware Assembly | Perfboard Soldering |
 | :---: | :---: |
-| ![Hardware Enclosure](media/hardware_build.jpg) | ![Perfboard Bottom](media/pcb_soldering.jpg) |
+| ![Hardware Enclosure](media/hardware_build.png) | ![Perfboard Bottom](media/pcb_soldering.png) |
 
 ---
 

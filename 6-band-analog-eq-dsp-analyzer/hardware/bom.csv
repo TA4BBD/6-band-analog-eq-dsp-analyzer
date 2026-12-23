@@ -1,0 +1,21 @@
+Category,Designator,Component,Value/Spec,Quantity,Notes
+IC,U1-U3,LM324N,Quad Op-Amp (DIP-14),3,Vref/Pre-amp + 6-Band Filters + Summer
+IC Socket,J_IC1-J_IC3,DIP-14 IC Socket,14-pin,3,For LM324N ICs
+MCU,MCU1,ESP32-S3 DevKit,Dual-Core 12-bit ADC,1,GPIO1 (Raw) & GPIO2 (EQ)
+Diode,D1-D4,1N4148,Fast Switching Diode,4,ADC 0-3.3V input clamping protection
+Potentiometer,P1-P6,Linear Rotary Pot,10 kOhm (B10K),6,Band gain controls referenced to Vref
+Input,MIC1,Electret Condenser Mic,2-pin,1,Audio input option 1
+Input,J1,3.5mm TRS Audio Jack,Stereo/Mono AUX,1,Audio input option 2
+Switch,SW1,SPDT Toggle/Slide Switch,3-pin,1,Mic / AUX source selector
+Resistor,R_B1/B2/B3/B4/SUM,Carbon Film Resistor,10 kOhm (1/4W),15,Filters (R10-R13 R15-R16 R18-R19 R23) + Summing (R26-R31) + Feedback
+Resistor,R14/R17/R20,Carbon Film Resistor,22 kOhm (1/4W),3,MFB BPF Feedback (Bands 2-4)
+Resistor,R21/R22,Carbon Film Resistor,4.7 kOhm (1/4W),2,MFB BPF Input & Vref (Band 5)
+Resistor,R24/R25,Carbon Film Resistor,2.2 kOhm (1/4W),2,1st-Order HPF (Band 6)
+Resistor,R_AA1/R_AA2,Carbon Film Resistor,1 kOhm (1/4W),2,ADC Anti-Aliasing RC filters (GPIO1 & GPIO2)
+Capacitor,C10/C_DEC,Film / Ceramic Capacitor,100 nF (104),5,Band 1 LPF + IC power decoupling + Vref bypass
+Capacitor,C11-C12,Film Capacitor,47 nF (473),2,Band 2 MFB BPF (323 Hz)
+Capacitor,C13-C14/C_AA,Film Capacitor,22 nF (223),4,Band 3 MFB BPF (690 Hz) + ADC Anti-Aliasing
+Capacitor,C15-C19,Film Capacitor,10 nF (103),5,Band 4 (1517 Hz) + Band 5 (3283 Hz) + Band 6 (7234 Hz)
+Capacitor,C_EL,Electrolytic Capacitor,10 uF - 100 uF,4,5V RC rail filtering / Vref / AC coupling
+Prototyping,PCB1,Perforated PCB (Perfboard),Bakelite/FR4,1,Hand-soldered circuit board
+Mechanical,ENC1,3D-Printed Enclosure,PLA/PETG (STL),1,Custom angled console housing
